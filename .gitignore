@@ -229,6 +229,7 @@ __marimo__/
 /data/approved/
 /data/train/
 /data/val/
+test_original/
 
 # MD
 PLAN.md
