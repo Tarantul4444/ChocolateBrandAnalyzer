@@ -227,3 +227,5 @@ __marimo__/
 # Photos
 /data/candidates/
 /data/approved/
+/data/train/
+/data/val/
