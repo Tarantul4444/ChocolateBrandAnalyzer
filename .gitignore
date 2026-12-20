@@ -231,6 +231,7 @@ __marimo__/
 /data/val/
 test_original/
 /runs/*/*.pt
+!/runs/E4_42/best.pt
 /demo.jpg
 
 # MD
