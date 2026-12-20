@@ -52,3 +52,30 @@ Place a photo named `demo.jpg` in the project root or replace the path below.
 The script prints the decision and probabilities for all seven brands. Below 0.90 it asks for another photo. To demonstrate how the rule changes, append `--threshold 0.80`. This affects only that invocation. You can also run the last cell of section 35 independently.
 
 The model always scores the same seven brands. An unfamiliar product can still receive a high confidence score.
+
+## Web demo
+
+[Try Chocolate Brand Analyzer on Hugging Face](https://huggingface.co/spaces/Tarantul4444/chocolate-brand-analyzer)
+
+Choose a wrapper photo or use your phone camera. The first prediction downloads about 45 MB of model weights. ONNX Runtime Web runs in your browser, so the photo stays on your device. Moving the slider changes the acceptance rule. Browser resizing can give slightly different scores from Pillow. The reported metrics use the original PyTorch pipeline.
+
+### Run locally
+
+From the project root, with the project environment active and the E4 seed 42 checkpoint in place, run the following commands.
+
+```powershell
+python -m pip install -r deploy/requirements.txt
+python deploy/deploy_space.py
+python -m http.server 7860 --bind 127.0.0.1 --directory deploy
+```
+
+Open [the local demo](http://127.0.0.1:7860). Internet access is required for ONNX Runtime Web from jsDelivr. The export script checks the checkpoint hash and compares ONNX and PyTorch predictions on a sample tensor.
+
+### Publish your own Space
+
+To create a new public Static Space named `chocolate-brand-analyzer`, use a write-enabled Hugging Face token. The script publishes only the Space README, HTML and downloadable ONNX model. It stops if the Space already exists.
+
+```powershell
+hf auth login
+python deploy/deploy_space.py --publish
+```
