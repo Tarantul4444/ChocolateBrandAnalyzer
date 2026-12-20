@@ -41,7 +41,7 @@ Select the `.venv` kernel in VS Code or start JupyterLab with `.\.venv\Scripts\p
 
 ## Run the demo on a new photo
 
-The [CPU demo](predict.py) uses ResNet-18 E4, seed 42. **The weights are not yet published.** You need the original checkpoint at `runs/E4_42/best.pt` and the included [model list](results/frozen_models.csv). The script checks the checkpoint hash before loading it.
+The [CPU demo](predict.py) uses ResNet-18 from experiment E4, seed 42. The repository includes the [trained weights](runs/E4_42/best.pt), so you can run the demo without a separate download or training step. Before loading the model, the script verifies the checkpoint's SHA-256 hash against the [model list](results/frozen_models.csv).
 
 Place a photo named `demo.jpg` in the project root or replace the path below.
 
