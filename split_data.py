@@ -7,6 +7,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 from PIL import Image, ImageOps
+from build_metadata import clean_source_page
 
 ROOT = Path(__file__).resolve().parent
 DATA = ROOT / "data"
@@ -35,6 +36,8 @@ def make_groups(files):
                 raise ValueError(f"Missing source for {p}")
             for field in ("source_page", "image_url"):
                 value = rows[p.name][field].strip().split("#")[0]
+                if field == "source_page":
+                    value = clean_source_page(value)
                 if not value:
                     raise ValueError(f"Missing {field} for {p}")
                 other = seen.setdefault((field, value), p)

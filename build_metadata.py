@@ -38,6 +38,15 @@ def test_metadata(brands):
     return rows
 
 
+def clean_source_page(value):
+    page = urlsplit(value.strip())
+    if page.scheme not in ("http", "https") or not page.hostname or page.username:
+        raise ValueError("Invalid source page")
+    params = [part for part in page.query.split("&")
+              if part.split("=")[0] not in ("srsltid", "pseudoid")]
+    return page._replace(query="&".join(params), fragment="").geturl()
+
+
 def web_sources(splits, brands):
     sources = {}
     for brand in sorted(brands):
@@ -47,13 +56,7 @@ def web_sources(splits, brands):
     rows = []
     for item in splits:
         brand, name = item["brand"], item["file"]
-        page = urlsplit(sources[brand, name])
-        if page.scheme not in ("http", "https") or not page.hostname or page.username:
-            raise ValueError(f"Invalid source for {name}")
-        # Remove tracking parameters while preserving product identifiers.
-        params = [part for part in page.query.split("&")
-                  if part.split("=")[0] not in ("srsltid", "pseudoid")]
-        link = page._replace(query="&".join(params), fragment="").geturl()
+        link = clean_source_page(sources[brand, name])
         rows.append({"brand": brand, "file": name, "source_page": link})
     return rows
 

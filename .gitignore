@@ -230,6 +230,8 @@ __marimo__/
 /data/train/
 /data/val/
 test_original/
+/runs/*/*.pt
+/demo.jpg
 
 # MD
 PLAN.md

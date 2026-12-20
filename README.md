@@ -1,136 +1,54 @@
-# Распознавание шоколадных батончиков по упаковке
+# Chocolate Brand Analyzer
 
-**Вопрос исследования.** Как меняется macro-F1 при переходе от веб-изображений к телефонным снимкам и помогает ли отказ от неуверенных прогнозов повысить точность среди принятых ответов?
+How well does a classifier trained on web images recognize chocolate bars in phone photos? Can it tell when to ask for a better picture?
 
-**Гипотеза до обучения.** На телефонных снимках обе модели покажут более низкий macro-F1, чем на веб-валидации. Ожидаем, что на телефоне дообученная ResNet-18 опередит CNN с нуля по macro-F1. При повышении порога уверенности ожидаем роста точности среди принятых ответов и снижения их доли.
+I trained a CNN from scratch and fine-tuned ResNet-18 on seven brands. I also tried a fully connected network and compared training with and without augmentation. The [project notebook](Final.ipynb) contains the experiments, plots and error analysis for DSSC5113, Option A.
 
-Для проверки модели доступен готовый набор из 210 телефонных снимков. Веса модели пока не опубликованы.
+## Main results
 
-## Готовый тестовый набор
+Mean macro-F1 across five seeds, including every prediction before rejection.
 
-В [data/test](data/test/) собраны фотографии семи брендов, по 30 на каждый. Имя папки задаёт правильный ответ. Номер в имени файла обозначает условия съёмки и повторяется для каждого бренда.
+| Model | Web validation (211 images) | Phone test (210 photos) | Drop, percentage points |
+|---|---:|---:|---:|
+| CNN with augmentation (E2) | 0.8987 | 0.4610 | 43.77 |
+| ResNet-18 with augmentation (E4) | 0.9836 | 0.8034 | 18.02 |
 
-[Таблица тестовых снимков](data/test_metadata.csv) содержит путь от корня проекта, бренд, фон, свет, ракурс, признак перекрытия (`1` — упаковка частично закрыта), идентификатор физической упаковки и SHA-256 файла. Пустое поле означает, что значение не подтверждено. Условия определены по схеме нумерации ниже. Данные камеры в таблицу не входят.
+ResNet-18 led by **34.24 percentage points** on phone photos. The [paired 95% bootstrap interval](results/bootstrap_intervals.csv) was 29.55 to 39.05 points. I photographed one package per brand, so these results mainly describe changes in shooting conditions.
 
-| Фон | Свет | Прямо | Под углом | Частично закрыто |
-|---|---|---:|---:|---:|
-| Светлый стол | Дневной | 01 | 02 | 03 |
-| Светлый стол | Слабый | 04 | 05 | 06 |
-| Тёмный стол | Дневной | 07 | 08 | 09 |
-| Тёмный стол | Слабый | 10 | 11 | 12 |
-| Снег | Дневной | 13 | 14 | 15 |
-| Снег | Слабый | 16 | 17 | 18 |
-| Велюр | Дневной | 19 | 20 | 21 |
-| Велюр | Слабый | 22 | 23 | 24 |
-| В руке | Дневной | 25 | 26 | 27 |
-| В руке | Слабый | 28 | 29 | 30 |
+At a calibrated confidence threshold of 0.90, ResNet-18 answered on 60.95% of phone photos and achieved 98.35% accuracy among accepted predictions, averaged across seeds. The [failure gallery](results/failure_gallery.csv) includes a confident mistake that passed this threshold.
 
-Например, [milky_way_14.jpg](data/test/milky_way/milky_way_14.jpg) — снимок Milky Way на снегу под углом при дневном свете. Чтобы сравнить видимость упаковки в той же сцене, откройте кадры 13 и 15. В первом упаковка видна целиком, во втором её часть закрыта.
+## Guides
 
-### Как добавить свои снимки
-
-В своей локальной копии проекта добавьте новые JPG в папки соответствующих брендов. Продолжайте нумерацию с 31, например `data/test/twix/twix_31.jpg`. Таблица выше относится только к номерам 01–30. Для новых кадров запишите условия съёмки отдельно.
-
-Для воспроизведения результатов проекта используйте исходные 210 фото без изменений. Результаты на расширенной выборке указывайте отдельно. Не используйте тестовые кадры для обучения или подбора параметров.
-
-## Как воспроизвести таблицы
-
-Запустите [build_metadata.py](build_metadata.py) из корня проекта. Скрипт использует стандартную библиотеку Python. Без `--check` он создаёт отсутствующие таблицы. Существующие файлы он только проверяет.
-
-```powershell
-python build_metadata.py --table test --check
-python build_metadata.py --table web --check
-```
-
-Для первой команды нужны `data/splits.csv` и исходные 210 JPG. Скрипт расшифровывает номера по таблице выше. Для второй команды дополнительно нужны локальные `data/candidates/<бренд>/sources.csv` из исходной загрузки. Эти журналы исключены из Git, поэтому после клонирования используйте готовый `data/web_sources.csv`.
-
-## Как собрать свой датасет
-
-[Реестр источников](data/web_sources.csv) связывает каждый из 843 веб-снимков со страницей, на которой его нашли. Для сопоставления с [разбиением](data/splits.csv) используйте пару полей `brand` и `file`.
-
-Если у вас уже есть изображения, установите зависимости и переходите к [ручному отбору](#3-отберите-фотографии-вручную). Ключ SerpApi нужен только для скачивания.
-
-### 1. Установите зависимости
-
-Откройте PowerShell в корне проекта. Если у вас уже есть окружение `.venv`, пропустите первую команду.
-
-```powershell
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install requests python-dotenv Pillow ImageHash
-```
-
-### 2. Скачайте изображения по брендам
-
-Запустите команду и введите ключ SerpApi при запросе. Чтобы не вводить его каждый раз, сохраните строку `SERPAPI_KEY=ваш_ключ` в локальном файле `.env` в корне проекта. Не публикуйте этот файл.
-
-```powershell
-.\.venv\Scripts\python.exe prepare_bars.py download --per-brand 160 --max-pages 8
-```
-
-Скрипт ищет изображения через Google Images. Параметр `--per-brand` задаёт желаемое общее количество кандидатов на бренд, а `--max-pages` ограничивает число страниц поиска для каждого бренда. Если подходящих файлов мало, скрипт может скачать меньше указанного количества.
-
-По умолчанию настроено семь брендов. Чтобы собрать другие классы, измените словарь `QUERIES` в [prepare_bars.py](prepare_bars.py). Ключ задаёт имя папки и метку класса, значение — поисковый запрос.
-
-Для каждого бренда скрипт создаёт папку `data/candidates/<бренд>/` и сохраняет в неё JPG и таблицу `sources.csv`. В таблице указаны имя файла, страница источника, ссылка на изображение, поисковый запрос и SHA-256 размера и RGB-пикселей до сохранения в JPEG. Сохраняйте таблицы для указания источников. Перед сбором проверьте robots.txt и условия использования сайтов.
-
-При повторном запуске скрипт пропускает совпадения по SHA-256 внутри бренда, пока исходные файлы остаются в папке кандидатов. Чтобы добрать фотографии, увеличьте `--per-brand`, например до 220.
-
-### 3. Отберите фотографии вручную
-
-Просмотрите каждую папку в `data/candidates/`. Скопируйте подходящие снимки в `data/approved/<бренд>/`, сохраняя исходные имена файлов для связи с `sources.csv`. Если вы используете собственные изображения, положите их сразу в соответствующие папки.
-
-| Что видно на фото | Куда поместить |
+| Goal | Start here |
 |---|---|
-| Две палочки Twix в одной упаковке | `data/approved/twix/` |
-| Одна упаковка Bounty | `data/approved/bounty/` |
-| Kinder Bueno | `data/approved/kinder_bueno/` |
-| KitKat под углом, название читается | `data/approved/kitkat/` |
-| Mars | `data/approved/mars/` |
-| Milky Way | `data/approved/milky_way/` |
-| Snickers | `data/approved/snickers/` |
-| Несколько разных брендов, батончик без обёртки или неясная марка | Исключить |
+| Collect images with SerpApi, label them, check duplicates, split data or extend the phone set | [Dataset](Dataset.md) |
+| Train a model, resume the experiment list or interpret logs and checkpoints | [Training and validation](Training.md) |
+| Reproduce scores from CSVs, understand calibration and inspect failures | [Testing and metrics](Test_and_Metrics.md) |
 
-Проверьте содержимое `approved` ещё раз. В каждом кадре должна быть одна потребительская упаковка, а название папки должно соответствовать бренду. Исключите другие продукты той же линейки, например Kinder Chocolate вместо Kinder Bueno. Уберите снимки с личными данными.
+**To check the main result without model weights**, run section 27 of [Final.ipynb](Final.ipynb) from the project root. It reads saved predictions and calculates all three confidence intervals.
 
-### 4. Проверьте количество фотографий
+## Setup
+
+The experiments used Windows, Python 3.13.1 and an NVIDIA GeForce RTX 3060 Laptop GPU. [requirements.txt](requirements.txt) pins the direct dependencies, including PyTorch builds for CUDA 12.8. Run these commands in PowerShell from the project root.
 
 ```powershell
-.\.venv\Scripts\python.exe prepare_bars.py check
+py -3.13 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m pip check
 ```
 
-Команда покажет количество файлов `.jpg` в каждой папке из `QUERIES`, общую сумму и разницу с ориентиром в 130 фотографий на бренд. Чтобы задать свой ориентир, измените `RECOMMENDED_APPROVED` в [prepare_bars.py](prepare_bars.py).
+Select the `.venv` kernel in VS Code or start JupyterLab with `.\.venv\Scripts\python.exe -m jupyterlab`. Training and final evaluation are disabled by default.
 
-### 5. Найдите и проверьте дубликаты
+## Run the demo on a new photo
+
+The [CPU demo](predict.py) uses ResNet-18 E4, seed 42. **The weights are not yet published.** You need the original checkpoint at `runs/E4_42/best.pt` and the included [model list](results/frozen_models.csv). The script checks the checkpoint hash before loading it.
+
+Place a photo named `demo.jpg` in the project root or replace the path below.
 
 ```powershell
-.\.venv\Scripts\python.exe check_duplicates.py
+.\.venv\Scripts\python.exe predict.py "demo.jpg"
 ```
 
-Скрипт сравнит все пары внутри `data/approved/`, в том числе между брендами. Он учитывает ориентацию EXIF и поддерживает JPG, JPEG, PNG и WebP. Если файл не удалось прочитать, его путь появится в консоли.
+The script prints the decision and probabilities for all seven brands. Below 0.90 it asks for another photo. To demonstrate how the rule changes, append `--threshold 0.80`. This affects only that invocation. You can also run the last cell of section 35 independently.
 
-Откройте `duplicate_pairs.csv` в корне проекта и сравните изображения из столбцов `file_1` и `file_2`. **Скрипт только формирует отчёт. Удаление копий выполняется вручную.**
-
-| Значение `type` | Что обнаружено | Что делать |
-|---|---|---|
-| `exact` | Совпали размер и RGB-пиксели | Проверьте метку и оставьте одну копию в правильной папке. |
-| `visual_candidate` | Расстояние между визуальными хешами pHash не превышает 6 | Сравните фон, блики, складки и границы кадра. Если это версии одного снимка, оставьте наиболее качественную. |
-
-Разные снимки похожих упаковок можно оставить, даже если они снова появятся в отчёте. Запишите решение для каждой спорной пары отдельно, поскольку повторный запуск перезаписывает CSV. После очистки повторите шаги 4 и 5.
-
-## Как разделить данные
-
-После проверки дубликатов выполните команду из корня проекта.
-
-```powershell
-.\.venv\Scripts\python.exe split_data.py
-```
-
-[Скрипт](split_data.py) копирует примерно 75% снимков каждого бренда в `data/train/<бренд>/`, остальные 25% в `data/val/<бренд>/`. Оригиналы остаются в `approved`. Для воспроизводимости используется seed 42.
-
-Для каждого изображения нужна запись в `data/candidates/<бренд>/sources.csv` с полями `file`, `source_page` и `image_url`. Для собственных данных укажите вместо ссылок идентификатор серии и идентификатор снимка. Файлы с общей страницей, одинаковым URL изображения или связью из `duplicate_pairs.csv` попадают в одну группу. Проверьте вручную, что другие близкие кадры одного объекта не разделились между выборками.
-
-В [data/splits.csv](data/splits.csv) сохранены выборка, бренд, имя файла, номер группы и SHA-256 содержимого JPG. Для исходного набора получилось 632 снимка в train и 211 в val. Повторный запуск проверит копии и восстановит отсутствующие файлы из approved. Если состав данных изменился или группы не позволяют заполнить заданные доли, скрипт остановится. Для другого датасета используйте отдельную рабочую папку без прежних `data/splits.csv`, `data/train` и `data/val`.
-
-Скрипт проверки дубликатов читает только `approved`, поэтому пересечения с тестом нужно проверить отдельно.
-
-Папки `data/candidates/`, `data/approved/`, `data/train/` и `data/val/` исключены из Git. Сохраните локальную копию изображений и таблиц источников, поскольку со временем поисковая выдача меняется.
+The model always scores the same seven brands. An unfamiliar product can still receive a high confidence score.
